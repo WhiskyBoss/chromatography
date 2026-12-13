@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>層析分離實驗室 Chromatography｜滯留、選擇性與解析度</title>
+<meta name="description" content="互動式液相層析模擬：滯留因子、選擇性、理論板數、解析度與高斯峰層析圖，附分離最佳化挑戰。">
+<style>
+:root{--bg:#eef2f7;--card:#ffffff;--ink:#1d2a38;--muted:#5f7183;--line:#d5dee8;--accent:#2563eb;--accent2:#e07a2f;--bad:#c0392b;--good:#1e7d46;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#e8f0fb,var(--bg) 45%,#f3ecdd);color:var(--ink);line-height:1.55}
+header{max-width:1100px;margin:0 auto;padding:28px 16px 8px}
+h1{margin:0 0 6px;font-size:clamp(1.6rem,5vw,2.5rem)}
+h1 .en{color:var(--accent);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase}
+.sub{color:var(--muted);max-width:780px;margin:0}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 4px 18px rgba(30,50,80,.07)}
+h2{margin:0 0 4px;font-size:1.2rem}
+h3{margin:14px 0 6px;font-size:1rem}
+.hint{color:var(--muted);font-size:.9rem;margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:820px){.grid{grid-template-columns:340px 1fr}}
+label{display:block;font-weight:600;font-size:.92rem;margin:10px 0 4px}
+label .val{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;min-height:44px}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+canvas{width:100%;height:320px;display:block;background:#fbfdff;border:1px solid var(--line);border-radius:12px}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:14px}
+.stat{background:#eef4fd;border:1px solid #d3e2f7;border-radius:12px;padding:10px;text-align:center}
+.stat .num{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:.78rem;color:var(--muted)}
+.formula{background:#1d2a38;color:#e6f0fb;border-radius:12px;padding:12px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ok{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}.mid{color:#b7791f;font-weight:700}
+.warn{border-left:5px solid var(--accent2);background:#fdf3e7;padding:10px 14px;border-radius:0 10px 10px 0}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+button.secondary{background:#e2e8f0;color:var(--ink)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.scorebar{height:20px;background:#e2e8f0;border-radius:10px;overflow:hidden;margin:8px 0}
+.scorefill{height:100%;background:linear-gradient(90deg,#e07a2f,#1e7d46);width:0%;transition:width .3s}
+footer{max-width:1100px;margin:0 auto;padding:8px 16px 36px;color:var(--muted);font-size:.86rem}
+.scrollx{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="en">Chromatography Lab</span>📈 層析分離實驗室</h1>
+  <p class="sub">調整流速、管柱長度、粒徑、溫度與溶劑強度，即時看高斯峰如何移動、變寬或分開——理解滯留因子 k、選擇性 α、理論板數 N 與解析度 R<sub>s</sub> 如何共同決定分離品質。</p>
+</header>
+<main>
+  <section class="card" aria-labelledby="h-main">
+    <h2 id="h-main">1️⃣ 層析圖模擬</h2>
+    <div class="formula">tR = tM(1+k)　·　α = k₂/k₁　·　N = 16(tR/w)²　·　Rs = 2(tR₂−tR₁)/(w₁+w₂)</div>
+    <div class="grid">
+      <div>
+        <label for="mixture">樣品混合物預設</label>
+        <select id="mixture"></select>
+        <p class="hint" id="mixture-note"></p>
+        <label for="flow">流速：<span class="val" id="flowVal"></span> mL/min</label>
+        <input type="range" id="flow" min="0.2" max="3" step="0.05" value="1">
+        <label for="length">管柱長度：<span class="val" id="lengthVal"></span> cm（內徑 4.6 mm）</label>
+        <input type="range" id="length" min="5" max="30" step="1" value="15">
+        <label for="particle">填充粒徑 d<sub>p</sub>：<span class="val" id="particleVal"></span> µm</label>
+        <input type="range" id="particle" min="1.7" max="10" step="0.1" value="5">
+        <label for="solvent">有機溶劑比例 φ（溶劑強度）：<span class="val" id="solventVal"></span> %</label>
+        <input type="range" id="solvent" min="10" max="90" step="1" value="50">
+        <label for="temp">管柱溫度：<span class="val" id="tempVal"></span> °C</label>
+        <input type="range" id="temp" min="15" max="60" step="1" value="25">
+        <div class="btnrow"><button type="button" id="resetBtn" class="secondary">重設條件</button></div>
+      </div>
+      <div>
+        <canvas id="chromChart" role="img" aria-label="模擬層析圖：訊號強度對滯留時間的高斯峰"></canvas>
+        <div class="readouts" aria-live="polite">
+          <div class="stat"><div class="num" id="tMOut">–</div><div class="lab">死時間 t<sub>M</sub>（min）</div></div>
+          <div class="stat"><div class="num" id="nOut">–</div><div class="lab">理論板數 N</div></div>
+          <div class="stat"><div class="num" id="hOut">–</div><div class="lab">板高 H（µm）</div></div>
+          <div class="stat"><div class="num" id="pressOut">–</div><div class="lab">背壓估計（bar）</div></div>
+          <div class="stat"><div class="num" id="runtimeOut">–</div><div class="lab">最後一峰 t<sub>R</sub>（min）</div></div>
+          <div class="stat"><div class="num" id="minRsOut">–</div><div class="lab">最小相鄰 R<sub>s</sub></div></div>
+        </div>
+        <p id="verdict" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-table">
+    <h2 id="h-table">2️⃣ 各成分滯留與解析度</h2>
+    <p class="hint">k 為滯留因子（在固定相停留時間相對流動相的倍數）；w 為基線峰寬（4σ）；R<sub>s</sub> 與前一峰計算。R<sub>s</sub> ≥ 1.5 視為基線分離，1.0–1.5 部分重疊，&lt; 1.0 嚴重重疊。</p>
+    <div class="scrollx"><table id="peakTable">
+      <thead><tr><th>成分</th><th>k</th><th>t<sub>R</sub> (min)</th><th>w (min)</th><th>峰高</th><th>α（對前峰）</th><th>R<sub>s</sub>（對前峰）</th><th>判定</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <label for="pairA">自選比較峰對：前峰</label>
+    <select id="pairA"></select>
+    <label for="pairB">後峰</label>
+    <select id="pairB"></select>
+    <p id="pairResult" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-challenge">
+    <h2 id="h-challenge">3️⃣ 最佳化挑戰 🎯</h2>
+    <p>目標：<strong>所有相鄰峰 R<sub>s</sub> ≥ 1.5（基線分離）</strong>，同時讓最後一峰儘早出完、背壓不超過 400 bar。分數綜合考量最小 R<sub>s</sub>、分析時間與壓力懲罰——試著找出「又快又分得開」的條件。提示：降低溶劑強度提高 k 與分離但拖長時間；小粒徑提高 N 卻讓壓力暴增；加長管柱提高 R<sub>s</sub>（∝√L）但也更慢。</p>
+    <div class="scorebar" role="img" aria-label="挑戰分數條"><div class="scorefill" id="scoreFill"></div></div>
+    <p id="scoreText" aria-live="polite"></p>
+    <div class="btnrow"><button type="button" id="challengeBtn">換一個挑戰混合物</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-notes">
+    <h2 id="h-notes">模型說明與近似（誠實標示）</h2>
+    <ul>
+      <li><strong>等度（isocratic）、等溫</strong>：一次運行中溶劑組成與溫度固定；不模擬梯度沖提。</li>
+      <li><strong>高斯峰</strong>：每峰為對稱高斯曲線，σ = t<sub>R</sub>/√N，基線寬 w = 4σ。不含拖尾（tailing）、前伸或管外擴散（extra-column broadening）。</li>
+      <li><strong>溶劑強度模型</strong>：線性溶劑強度關係 log k = log k<sub>w</sub> − S·φ，本頁以 φ = 50% 的 k<sub>ref</sub> 與各成分 S 值推算；提高 φ 使 k 下降、峰提早出。</li>
+      <li><strong>溫度模型</strong>：van't Hoff 關係，轉移焓 ΔH 約 −10～−18 kJ/mol（放熱吸附），升溫使 k 下降。</li>
+      <li><strong>板高模型</strong>：簡化 van Deemter 式 H = A + B/u + C·u，A ∝ d<sub>p</sub>、C ∝ d<sub>p</sub>²；流速太快或太慢 H 都變大、N 變小。</li>
+      <li><strong>背壓</strong>：Kozeny–Carman 型比例估計 ΔP ∝ L·流速/d<sub>p</sub>²，以 15 cm、5 µm、1 mL/min ≈ 60 bar 校準，僅供相對比較。</li>
+      <li>成分的 k<sub>ref</sub>、S、ΔH 為教學示意值，非任何實際管柱／方法的量測數據。</li>
+    </ul>
+  </section>
+</main>
+<footer>
+  <p><strong>免責聲明：</strong>本頁為教育用途的簡化模擬，結果僅供學習層析原理（滯留、選擇性、板數、解析度）之用，不構成實驗室方法開發、分析檢驗或儀器操作建議。實際方法請依實驗室標準程序與儀器手冊驗證。</p>
+</footer>
+<script>
+"use strict";
+var R_GAS = 8.314;
+var COLORS = ["#2563eb","#e07a2f","#1e7d46","#9333ea","#c0392b","#0e7c7b","#b7791f"];
+/* kRef: retention factor at phi=0.50, 25 C. S: solvent-strength slope.
+   dH: transfer enthalpy J/mol (negative). area: relative peak area. */
+var MIXTURES = [
+  {id:"aromatics", name:"芳香族混合物（反相）", note:"苯酚→萘疏水性漸增，k 依序變大；甲苯／乙苯是關鍵峰對。",
+   compounds:[
+     {name:"苯酚 Phenol", kRef:1.2, S:3.2, dH:-12000, area:1.0},
+     {name:"苯 Benzene", kRef:2.6, S:3.8, dH:-14000, area:1.2},
+     {name:"甲苯 Toluene", kRef:4.4, S:4.1, dH:-15000, area:1.1},
+     {name:"乙苯 Ethylbenzene", kRef:5.6, S:4.3, dH:-16000, area:1.0},
+     {name:"萘 Naphthalene", kRef:9.5, S:4.8, dH:-18000, area:0.9}]},
+  {id:"analgesics", name:"止痛藥成分", note:"乙醯胺酚極性高、先出峰；布洛芬疏水、滯留最久。",
+   compounds:[
+     {name:"乙醯胺酚 Acetaminophen", kRef:0.8, S:2.8, dH:-10000, area:1.3},
+     {name:"咖啡因 Caffeine", kRef:1.9, S:3.0, dH:-11000, area:1.0},
+     {name:"阿斯匹靈 Aspirin", kRef:3.1, S:3.6, dH:-13000, area:1.1},
+     {name:"布洛芬 Ibuprofen", kRef:7.8, S:4.6, dH:-17000, area:0.9}]},
+  {id:"challenge", name:"挑戰：難分峰對", note:"三個成分 k 很接近，預設條件下解析度不足——靠你最佳化！",
+   compounds:[
+     {name:"成分 A", kRef:2.0, S:3.5, dH:-12000, area:1.0},
+     {name:"成分 B", kRef:2.35, S:3.7, dH:-13500, area:1.0},
+     {name:"成分 C", kRef:2.75, S:3.9, dH:-15000, area:1.0},
+     {name:"成分 D", kRef:5.0, S:4.2, dH:-16000, area:0.8}]}
+];
+var COLUMN_ID_MM = 4.6, POROSITY = 0.65;
+
+/* ---------- core pure functions ---------- */
+function retentionFactor(comp, phi, tempC){
+  var kPhi = comp.kRef * Math.pow(10, -comp.S*(phi-0.5));
+  var T = tempC+273.15, Tref = 298.15;
+  var k = kPhi * Math.exp(-comp.dH/R_GAS*(1/T - 1/Tref));
+  return k;
+}
+function voidVolumeML(lengthCm){
+  var rCm = COLUMN_ID_MM/10/2;
+  return Math.PI*rCm*rCm*lengthCm*POROSITY;
+}
+function deadTime(lengthCm, flowMLMin){ return voidVolumeML(lengthCm)/flowMLMin; }
+function retentionTime(tM, k){ return tM*(1+k); }
+function selectivity(k1, k2){ return k2/k1; }
+/* Simplified van Deemter: H in um, u = linear velocity mm/s, dp in um. */
+function plateHeight(dpUm, uMmS){
+  var A = 1.6*dpUm, B = 3.0, C = 2.5*Math.pow(dpUm/5,2);
+  return A + B/Math.max(uMmS,0.01) + C*uMmS;
+}
+function linearVelocity(lengthCm, tMmin){ return lengthCm*10/(tMmin*60); } /* mm/s */
+function plateNumber(lengthCm, dpUm, flowMLMin){
+  var tM = deadTime(lengthCm, flowMLMin);
+  var H = plateHeight(dpUm, linearVelocity(lengthCm, tM)); /* um */
+  return lengthCm*10000/H;
+}
+function peakSigma(tR, N){ return tR/Math.sqrt(N); }
+function peakWidth(tR, N){ return 4*peakSigma(tR,N); }       /* baseline width w=4σ */
+function plateNumberFromWidth(tR, w){ return 16*Math.pow(tR/w,2); }
+function resolution(tR1, w1, tR2, w2){ return 2*(tR2-tR1)/(w1+w2); }
+function gaussianHeight(area, sigma){ return area/(sigma*Math.sqrt(2*Math.PI)); }
+function gaussianAt(t, tR, sigma, area){
+  var z=(t-tR)/sigma;
+  return gaussianHeight(area,sigma)*Math.exp(-0.5*z*z);
+}
+function pressureBar(lengthCm, flowMLMin, dpUm){
+  return 60*(lengthCm/15)*flowMLMin*Math.pow(5/dpUm,2);
+}
+function resolutionVerdict(rs){
+  if(rs>=1.5) return "baseline";
+  if(rs>=1.0) return "partial";
+  return "overlap";
+}
+function computePeaks(mixture, cond){
+  var tM = deadTime(cond.lengthCm, cond.flow);
+  var N = plateNumber(cond.lengthCm, cond.particle, cond.flow);
+  var peaks = mixture.compounds.map(function(c,i){
+    var k = retentionFactor(c, cond.phi, cond.tempC);
+    var tR = retentionTime(tM,k);
+    var sigma = peakSigma(tR,N), w = peakWidth(tR,N);
+    return {name:c.name, color:COLORS[i%COLORS.length], k:k, tR:tR, sigma:sigma, w:w,
+            area:c.area, height:gaussianHeight(c.area,sigma), N:N};
+  });
+  peaks.sort(function(a,b){ return a.tR-b.tR; });
+  for(var i=0;i<peaks.length;i++){
+    if(i===0){ peaks[i].alpha=null; peaks[i].rs=null; }
+    else{
+      peaks[i].alpha = selectivity(peaks[i-1].k, peaks[i].k);
+      peaks[i].rs = resolution(peaks[i-1].tR, peaks[i-1].w, peaks[i].tR, peaks[i].w);
+    }
+  }
+  return {tM:tM, N:N, H:cond.lengthCm*10000/N,
+          pressure:pressureBar(cond.lengthCm, cond.flow, cond.particle),
+          peaks:peaks,
+          minRs: peaks.length>1? Math.min.apply(null,peaks.slice(1).map(function(p){return p.rs;})) : Infinity,
+          runtime: peaks.length? peaks[peaks.length-1].tR : 0};
+}
+function challengeScore(result){
+  var rsPart = Math.min(result.minRs/1.5,1)*60;                    /* up to 60 */
+  var timePart = Math.max(0, 30*(1 - result.runtime/20));          /* up to 30, 20min→0 */
+  var pressPart = result.pressure<=400? 10 : Math.max(0,10-(result.pressure-400)/40);
+  var total = Math.round(rsPart+timePart+pressPart);
+  return {total:total, rsPart:rsPart, timePart:timePart, pressPart:pressPart,
+          passed: result.minRs>=1.5 && result.pressure<=400};
+}
+
+/* ---------- state & UI ---------- */
+var DEFAULTS = {mixtureId:"aromatics", flow:1, lengthCm:15, particle:5, phi:0.5, tempC:25};
+var state = {mixtureId:DEFAULTS.mixtureId, flow:DEFAULTS.flow, lengthCm:DEFAULTS.lengthCm,
+             particle:DEFAULTS.particle, phi:DEFAULTS.phi, tempC:DEFAULTS.tempC};
+function mixture(){ for(var i=0;i<MIXTURES.length;i++) if(MIXTURES[i].id===state.mixtureId) return MIXTURES[i]; return MIXTURES[0]; }
+function conditions(){ return {flow:state.flow, lengthCm:state.lengthCm, particle:state.particle, phi:state.phi, tempC:state.tempC}; }
+function currentResult(){ return computePeaks(mixture(), conditions()); }
+function $(id){ return document.getElementById(id); }
+function fmt(x,d){ return isFinite(x)? x.toFixed(d==null?2:d) : "–"; }
+
+function setupCanvas(cv){
+  if(!cv || !cv.getContext) return null;
+  var dpr=(typeof window!=="undefined"&&window.devicePixelRatio)||1;
+  var w=cv.clientWidth||640, h=cv.clientHeight||320;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  var ctx=cv.getContext("2d"); if(!ctx) return null;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx:ctx,w:w,h:h};
+}
+function drawChrom(result){
+  var s=setupCanvas($("chromChart")); if(!s) return;
+  var ctx=s.ctx,w=s.w,h=s.h,pad={l:44,r:14,t:26,b:34};
+  ctx.clearRect(0,0,w,h);
+  var tMax=Math.max(result.runtime*1.25, result.tM*2, 2);
+  var yMax=0,i,t;
+  for(i=0;i<result.peaks.length;i++) yMax=Math.max(yMax,result.peaks[i].height);
+  yMax*=1.18; if(!(yMax>0)) yMax=1;
+  function X(v){ return pad.l+v/tMax*(w-pad.l-pad.r); }
+  function Y(v){ return pad.t+(1-v/yMax)*(h-pad.t-pad.b); }
+  ctx.strokeStyle="#c3d0de"; ctx.fillStyle="#5f7183"; ctx.lineWidth=1;
+  ctx.font="11px system-ui,sans-serif";
+  ctx.beginPath();ctx.moveTo(pad.l,pad.t-8);ctx.lineTo(pad.l,h-pad.b);ctx.lineTo(w-pad.r,h-pad.b);ctx.stroke();
+  var step=tMax>20?5:(tMax>10?2:1);
+  for(t=0;t<=tMax;t+=step){
+    ctx.fillText(fmt(t,0),X(t)-4,h-pad.b+16);
+    ctx.strokeStyle="#e6edf5";ctx.beginPath();ctx.moveTo(X(t),pad.t-8);ctx.lineTo(X(t),h-pad.b);ctx.stroke();
+  }
+  ctx.fillStyle="#5f7183";
+  ctx.fillText("時間 (min)",w-pad.r-58,h-6);
+  ctx.save();ctx.translate(13,h/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText("訊號（任意單位）",-40,0);ctx.restore();
+  /* tM marker */
+  ctx.strokeStyle="#94a7bb";ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(X(result.tM),pad.t-8);ctx.lineTo(X(result.tM),h-pad.b);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#5f7183";ctx.fillText("tM",X(result.tM)+3,pad.t+2);
+  /* individual peaks (filled) */
+  result.peaks.forEach(function(p){
+    ctx.beginPath();
+    for(var j=0;j<=160;j++){
+      var tt=tMax*j/160, y=gaussianAt(tt,p.tR,p.sigma,p.area);
+      if(j===0)ctx.moveTo(X(tt),Y(y));else ctx.lineTo(X(tt),Y(y));
+    }
+    ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.stroke();
+    ctx.lineTo(X(tMax),Y(0));ctx.lineTo(X(0),Y(0));ctx.closePath();
+    ctx.globalAlpha=0.13;ctx.fillStyle=p.color;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=p.color;ctx.font="bold 11px system-ui,sans-serif";
+    var label=p.name.split(" ")[0];
+    ctx.fillText(label,Math.min(X(p.tR)-14,w-70),Math.max(14,Y(p.height)-6));
+    ctx.font="11px system-ui,sans-serif";
+  });
+  /* total signal */
+  ctx.beginPath();ctx.strokeStyle="#1d2a38";ctx.lineWidth=1.4;
+  for(var j2=0;j2<=320;j2++){
+    var tt2=tMax*j2/320, sum=0;
+    result.peaks.forEach(function(p){ sum+=gaussianAt(tt2,p.tR,p.sigma,p.area); });
+    if(j2===0)ctx.moveTo(X(tt2),Y(sum));else ctx.lineTo(X(tt2),Y(sum));
+  }
+  ctx.stroke();ctx.lineWidth=1;
+}
+
+function verdictText(rs){
+  var v=resolutionVerdict(rs);
+  if(v==="baseline") return '<span class="ok">✓ 基線分離</span>';
+  if(v==="partial") return '<span class="mid">△ 部分重疊</span>';
+  return '<span class="bad">✕ 嚴重重疊</span>';
+}
+function update(){
+  var result=currentResult();
+  $("mixture-note").textContent=mixture().note;
+  $("flowVal").textContent=fmt(state.flow,2);
+  $("lengthVal").textContent=state.lengthCm;
+  $("particleVal").textContent=fmt(state.particle,1);
+  $("solventVal").textContent=Math.round(state.phi*100);
+  $("tempVal").textContent=state.tempC;
+  $("tMOut").textContent=fmt(result.tM,2);
+  $("nOut").textContent=Math.round(result.N).toLocaleString("en-US");
+  $("hOut").textContent=fmt(result.H,1);
+  $("pressOut").textContent=fmt(result.pressure,0);
+  $("runtimeOut").textContent=fmt(result.runtime,2);
+  $("minRsOut").textContent=fmt(result.minRs,2);
+  $("verdict").innerHTML = result.minRs>=1.5
+    ? '<span class="ok">✓ 所有相鄰峰皆達基線分離（最小 Rs = '+fmt(result.minRs,2)+' ≥ 1.5）。</span>'
+    : '<span class="bad">✕ 尚有峰未分開（最小 Rs = '+fmt(result.minRs,2)+' &lt; 1.5）。</span>試著降低溶劑強度、加長管柱或用更小粒徑。';
+  if(result.pressure>400) $("verdict").innerHTML+=' <span class="bad">⚠ 背壓 '+fmt(result.pressure,0)+' bar 超過一般 HPLC 上限 400 bar（需 UHPLC）。</span>';
+  var tbody=$("peakTable").querySelector("tbody");
+  tbody.innerHTML=result.peaks.map(function(p){
+    return "<tr><td><span class='swatch' style='background:"+p.color+"'></span>"+p.name+"</td>"+
+      "<td>"+fmt(p.k,2)+"</td><td>"+fmt(p.tR,2)+"</td><td>"+fmt(p.w,3)+"</td><td>"+fmt(p.height,2)+"</td>"+
+      "<td>"+(p.alpha==null?"—":fmt(p.alpha,3))+"</td><td>"+(p.rs==null?"—":fmt(p.rs,2))+"</td>"+
+      "<td>"+(p.rs==null?"—":verdictText(p.rs))+"</td></tr>";
+  }).join("");
+  updatePair(result);
+  var sc=challengeScore(result);
+  $("scoreFill").style.width=sc.total+"%";
+  $("scoreText").innerHTML="目前分數 <strong>"+sc.total+" / 100</strong>（解析度 "+fmt(sc.rsPart,0)+
+    "＋時間 "+fmt(sc.timePart,0)+"＋壓力 "+fmt(sc.pressPart,0)+"）"+
+    (sc.passed? ' <span class="ok">🎉 挑戰達成：基線分離且壓力合格！再試著縮短時間衝高分。</span>'
+              : "——尚未達成：需最小 Rs ≥ 1.5 且背壓 ≤ 400 bar。");
+  drawChrom(result);
+}
+function fillPairSelects(){
+  var names=mixture().compounds.map(function(c){return c.name;});
+  ["pairA","pairB"].forEach(function(id,idx){
+    var sel=$(id); sel.innerHTML="";
+    names.forEach(function(n){ var o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o); });
+    sel.value=names[Math.min(idx,names.length-1)];
+  });
+}
+function updatePair(result){
+  result=result||currentResult();
+  var a=null,b=null;
+  result.peaks.forEach(function(p){
+    if(p.name===$("pairA").value)a=p;
+    if(p.name===$("pairB").value)b=p;
+  });
+  if(!a||!b||a===b){ $("pairResult").textContent="請選擇兩個不同的成分比較。"; return; }
+  var first=a.tR<=b.tR?a:b, second=a.tR<=b.tR?b:a;
+  var alpha=selectivity(first.k,second.k);
+  var rs=resolution(first.tR,first.w,second.tR,second.w);
+  $("pairResult").innerHTML="「"+first.name+"」→「"+second.name+"」：α = "+fmt(alpha,3)+
+    "，Rs = <strong>"+fmt(rs,2)+"</strong> "+verdictText(rs)+
+    (alpha<1.05? "（α 接近 1，選擇性不足——換溶劑／固定相通常比加長管柱有效。）":"");
+}
+function bind(id,key,parse){
+  $(id).addEventListener("input",function(e){ state[key]=parse(e.target.value); update(); });
+}
+function setMixture(id){
+  state.mixtureId=id; var sel=$("mixture"); if(sel)sel.value=id;
+  fillPairSelects(); update();
+}
+function init(){
+  var sel=$("mixture");
+  MIXTURES.forEach(function(m){
+    var o=document.createElement("option");o.value=m.id;o.textContent=m.name;sel.appendChild(o);
+  });
+  sel.value=state.mixtureId;
+  sel.addEventListener("change",function(){ setMixture(sel.value); });
+  bind("flow","flow",parseFloat); bind("length","lengthCm",parseFloat);
+  bind("particle","particle",parseFloat);
+  $("solvent").addEventListener("input",function(e){ state.phi=parseFloat(e.target.value)/100; update(); });
+  bind("temp","tempC",parseFloat);
+  $("pairA").addEventListener("change",function(){updatePair();});
+  $("pairB").addEventListener("change",function(){updatePair();});
+  $("resetBtn").addEventListener("click",function(){
+    state.flow=DEFAULTS.flow;state.lengthCm=DEFAULTS.lengthCm;state.particle=DEFAULTS.particle;
+    state.phi=DEFAULTS.phi;state.tempC=DEFAULTS.tempC;
+    $("flow").value=state.flow;$("length").value=state.lengthCm;$("particle").value=state.particle;
+    $("solvent").value=state.phi*100;$("temp").value=state.tempC;update();
+  });
+  $("challengeBtn").addEventListener("click",function(){ setMixture("challenge"); });
+  fillPairSelects();
+  if(typeof window!=="undefined"&&window.addEventListener){
+    var t=null;
+    window.addEventListener("resize",function(){clearTimeout(t);t=setTimeout(update,120);});
+  }
+  update();
+}
+window.__app={
+  MIXTURES:MIXTURES, state:state,
+  retentionFactor:retentionFactor, voidVolumeML:voidVolumeML, deadTime:deadTime,
+  retentionTime:retentionTime, selectivity:selectivity, plateHeight:plateHeight,
+  linearVelocity:linearVelocity, plateNumber:plateNumber, peakSigma:peakSigma,
+  peakWidth:peakWidth, plateNumberFromWidth:plateNumberFromWidth,
+  resolution:resolution, gaussianHeight:gaussianHeight, gaussianAt:gaussianAt,
+  pressureBar:pressureBar, resolutionVerdict:resolutionVerdict,
+  computePeaks:computePeaks, challengeScore:challengeScore,
+  currentResult:currentResult, update:update, setMixture:setMixture
+};
+init(); /* script is at end of body: DOM is ready */
+</script>
+</body>
+</html>
